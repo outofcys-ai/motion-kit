@@ -24,6 +24,7 @@ If the clone is refused (private repo), call `add_repo` with owner `outofcys-ai`
 6. Ask at most one question up front only if purpose/format is unclear (ratio, length, key text). Otherwise pick sensible defaults.
 
 ## Cheat sheet
+Syntax reference only. Never reuse its theme, scene order, wording or numbers: choose theme, motion, structure and copy fresh from each request (and from a References entry if the user names one).
 ```yaml
 size: reel            # reel 9:16 | youtube 16:9 | square | feed 4:5
 theme: midnight       # midnight clean neon warm mono ocean sunset corporate | {base: clean, accent: "#e11d48"}
@@ -32,30 +33,30 @@ tr: fade              # default transition: fade slide up down zoom blur wipe ci
 audio: music.mp3      # optional
 scenes:
   - items:
-      - label: 2026 Annual Report        # styles: h1 h2 h3 big sub body label caption tag quote
-      - h1: 숫자로 보는\n**우리의 한 해**   # **x** = accent highlight, \n = break
+      - label: 라벨                       # styles: h1 h2 h3 big sub body label caption tag quote
+      - h1: 제목 첫 줄\n**강조어**          # **x** = accent highlight, \n = break
         in: chars                         # rise drop left right fade pop scale zoom blur mask wipe grow flip | chars words type
         mark: true                        # animated marker under **x**
       - rule: 14
   - tr: slide
     items:
-      - sub: 올해 총 매출
-      - big: 1,280억                      # numbers in big count up automatically
-      - tag: 전년 대비 +38%
+      - sub: 설명 문구
+      - big: 1,234단위                    # numbers in big count up automatically
+      - tag: 태그
   - items:
-      - bars: [320, 410, 520, 690]        # also chart: [...] line, ring: 94, progress: 72
-        labels: [Q1, Q2, Q3, Q4]
-        unit: 억
+      - bars: [10, 20, 30, 40]            # also chart: [...] line, ring: 94, progress: 72
+        labels: [A, B, C, D]
+        unit: 단위
         hi: 3
   - layout: row
     items:
       - img: photo.jpg                    # w: 40 h: 50 (%), kb: in (Ken Burns)
         w: 40
-      - col: [{h3: 핵심 기능}, {list: [협업, 자동 저장, 오프라인], ordered: true}]
+      - col: [{h3: 소제목}, {list: [항목1, 항목2, 항목3], ordered: true}]
         align: left
   - items:
-      - row: [{col: [{big: 98%, size: .5}, {caption: 정확도}]}, {col: [{big: 3.2x, size: .5}, {caption: 속도}]}]
-      - card: [{h2: 지금 **시작**하세요}, {sub: app.example.com}]
+      - row: [{col: [{big: 12%, size: .5}, {caption: 지표1}]}, {col: [{big: 3.4x, size: .5}, {caption: 지표2}]}]
+      - card: [{h2: 마무리 **문구**}, {sub: 부가 정보}]
 ```
 Per item: `size: 1.2` `color: accent|accent2|muted|#hex` `w: 70` `at: [x%, y%]` `delay` `t` `dur` `out` `loop: float|pulse|spin|sway` `ease`. Scene: `dur` (auto by default), `bg`, `align: left`, `y: top|bottom`, `gap`, `stagger`. Backgrounds: `bg: "#111"` / `"#a,#b"` gradient / `photo.jpg` / `{grad, move, orbs, grain, grid, vignette}`. One-off effect: `html:` item + top-level `css:`.
 
