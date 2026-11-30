@@ -13,6 +13,7 @@ KIT=~/motion-kit; [ -d $KIT ] || git clone -q --depth 1 https://github.com/outof
 alias mk="node $KIT/bin/mk.js"
 ```
 Needs node, ffmpeg, Chrome/Chromium. If playwright is missing: `npm i --prefix $KIT playwright-core`.
+If the clone is refused (private repo), call `add_repo` with owner `outofcys-ai`, repo `motion-kit`, then clone again.
 
 ## Token rules (the point of this skill)
 1. Write the spec with Write (`video.yaml`, usually 10–40 lines). Use the cheat sheet below; run `mk help <topic>` only for a key you can't find here. Don't read the engine source.
