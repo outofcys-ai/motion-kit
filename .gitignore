@@ -1,0 +1,5 @@
+node_modules/
+*.mp4
+*.sheet.png
+*.still*.png
+examples/*.html

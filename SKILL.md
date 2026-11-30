@@ -1,0 +1,75 @@
+---
+name: motion-kit
+description: Make any motion graphic / animated video (promo, reel, shorts, data or chart animation, title, intro, explainer) as an MP4 with very few tokens by writing a short YAML spec for the prebuilt motion-kit engine. Use instead of video-making for motion graphics.
+---
+
+# motion-kit — token-light motion graphics
+
+The engine (components, easing, transitions, renderer, layout checker) is prebuilt. Your job is only to write a **short YAML spec** and run one command. Never write animation code, HTML or CSS by hand.
+
+## Setup (once per session, silent)
+```bash
+KIT=~/motion-kit; [ -d $KIT ] || git clone -q --depth 1 https://github.com/outofcys-ai/motion-kit $KIT
+alias mk="node $KIT/bin/mk.js"
+```
+Needs node, ffmpeg, Chrome/Chromium. If playwright is missing: `npm i --prefix $KIT playwright-core`.
+
+## Token rules (the point of this skill)
+1. Write the spec with Write (`video.yaml`, usually 10–40 lines). Use the cheat sheet below; run `mk help <topic>` only for a key you can't find here. Don't read the engine source.
+2. `mk sheet video.yaml` → look at that **one** image (all scenes in one picture). This is the only visual check. Never Read individual frames or the video.
+3. Fix only what `x`/`!` lines or the sheet show, using Edit on the specific lines. Never rewrite the whole spec.
+4. `mk render video.yaml` → it prints one line. Send the MP4 with SendUserFile. No narration of steps.
+5. For revisions: Edit the spec lines, re-render. For review before rendering, `mk html video.yaml` gives a playable page.
+6. Ask at most one question up front only if purpose/format is unclear (ratio, length, key text). Otherwise pick sensible defaults.
+
+## Cheat sheet
+```yaml
+size: reel            # reel 9:16 | youtube 16:9 | square | feed 4:5
+theme: midnight       # midnight clean neon warm mono ocean sunset corporate | {base: clean, accent: "#e11d48"}
+motion: snappy        # snappy calm bouncy fast
+tr: fade              # default transition: fade slide up down zoom blur wipe circle cut
+audio: music.mp3      # optional
+scenes:
+  - items:
+      - label: 2026 Annual Report        # styles: h1 h2 h3 big sub body label caption tag quote
+      - h1: 숫자로 보는\n**우리의 한 해**   # **x** = accent highlight, \n = break
+        in: chars                         # rise drop left right fade pop scale zoom blur mask wipe grow flip | chars words type
+        mark: true                        # animated marker under **x**
+      - rule: 14
+  - tr: slide
+    items:
+      - sub: 올해 총 매출
+      - big: 1,280억                      # numbers in big count up automatically
+      - tag: 전년 대비 +38%
+  - items:
+      - bars: [320, 410, 520, 690]        # also chart: [...] line, ring: 94, progress: 72
+        labels: [Q1, Q2, Q3, Q4]
+        unit: 억
+        hi: 3
+  - layout: row
+    items:
+      - img: photo.jpg                    # w: 40 h: 50 (%), kb: in (Ken Burns)
+        w: 40
+      - col: [{h3: 핵심 기능}, {list: [협업, 자동 저장, 오프라인], ordered: true}]
+        align: left
+  - items:
+      - row: [{col: [{big: 98%, size: .5}, {caption: 정확도}]}, {col: [{big: 3.2x, size: .5}, {caption: 속도}]}]
+      - card: [{h2: 지금 **시작**하세요}, {sub: app.example.com}]
+```
+Per item: `size: 1.2` `color: accent|accent2|muted|#hex` `w: 70` `at: [x%, y%]` `delay` `t` `dur` `out` `loop: float|pulse|spin|sway` `ease`. Scene: `dur` (auto by default), `bg`, `align: left`, `y: top|bottom`, `gap`, `stagger`. Backgrounds: `bg: "#111"` / `"#a,#b"` gradient / `photo.jpg` / `{grad, move, orbs, grain, grid, vignette}`. One-off effect: `html:` item + top-level `css:`.
+
+## Motion principles (already the engine defaults — keep them)
+- Enter with deceleration (Material emphasized), exit with acceleration and shorter than the entrance. Don't override `ease` without a reason.
+- Stagger related items (~0.1s); one focal point per scene; the most important item gets `big`/`h1` or `hi`.
+- Let text be read: scene length is automatic from character count — don't set `dur` shorter unless the user asks.
+- ≤ ~12 words per scene; split long copy into more scenes. Keep 2 colors + accent; use the theme.
+- Keep transitions consistent (one or two types per video); use `cut` for rhythm, `slide/up` for sequence, `zoom/blur` for emphasis.
+- Phones: nothing below caption size; keep text off the top 10% / bottom 15% on reels if it will be posted with UI overlays (`pad: 12`).
+
+## References
+When the user gives a reference (URL, video, screenshots), analyze it once and translate it into spec settings (theme overrides, motion preset, `in`/`tr` choices, colors). If the user wants to reuse it, propose adding a ≤5-line entry here via an improvement to this skill. Later requests use the entry, not the source.
+
+<!-- reference entries go below -->
+
+## Extending
+If a needed effect can't be made from items + `html`/`css`, add a component to `engine/runtime.js` in the kit repo, document it in `REFERENCE.md` and this cheat sheet, and push — then every later video gets it for free.

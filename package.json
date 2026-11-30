@@ -1,0 +1,1 @@
+{ "name": "motion-kit", "version": "1.0.0", "private": true, "description": "Token-light motion graphics: short YAML spec -> MP4", "bin": { "mk": "bin/mk.js" }, "license": "MIT" }

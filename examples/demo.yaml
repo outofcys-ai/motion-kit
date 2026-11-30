@@ -1,0 +1,31 @@
+size: reel
+theme: midnight
+scenes:
+  - items:
+      - label: 2026 Annual Report
+      - h1: 숫자로 보는\n**우리의 한 해**
+        in: chars
+      - rule: 14
+  - tr: slide
+    items:
+      - sub: 올해 총 매출
+      - big: 1,280억
+      - tag: 전년 대비 +38%
+  - tr: zoom
+    items:
+      - h2: 분기별 성장
+      - bars: [320, 410, 520, 690]
+        labels: [Q1, Q2, Q3, Q4]
+        unit: 억
+        hi: 3
+  - tr: wipe
+    items:
+      - h3: 고객 만족도
+      - ring: 94
+      - caption: 3만 명 설문 기준
+  - tr: blur
+    items:
+      - card:
+          - h2: 내년에도 **함께**
+            mark: true
+          - sub: motion-kit으로 만든 영상
