@@ -9,10 +9,10 @@ The engine (components, easing, transitions, renderer, layout checker) is prebui
 
 ## Setup (once per session, silent)
 ```bash
-KIT=~/motion-kit; [ -d $KIT ] || git clone -q --depth 1 https://github.com/outofcys-ai/motion-kit $KIT
-alias mk="node $KIT/bin/mk.js"
+[ -d ~/motion-kit ] || git clone -q --depth 1 https://github.com/outofcys-ai/motion-kit ~/motion-kit
 ```
-Needs node, ffmpeg, Chrome/Chromium. If playwright is missing: `npm i --prefix $KIT playwright-core`.
+Below, `mk` means `node ~/motion-kit/bin/mk.js` (shell aliases don't persist between commands).
+Needs node, ffmpeg, Chrome/Chromium. If playwright is missing: `npm i --prefix ~/motion-kit playwright-core`.
 If the clone is refused (private repo), call `add_repo` with owner `outofcys-ai`, repo `motion-kit`, then clone again.
 
 ## Token rules (the point of this skill)
