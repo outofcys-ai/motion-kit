@@ -40,6 +40,8 @@
     sans: '"Pretendard","Pretendard Variable","Noto Sans KR","Noto Sans CJK KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif',
     serif: '"Noto Serif KR","Noto Serif CJK KR","Nanum Myeongjo","Apple Myungjo",Georgia,serif',
     mono: '"JetBrains Mono","D2Coding","SF Mono",ui-monospace,monospace',
+    paper: '"Gowun Batang","Nanum Myeongjo","Noto Serif KR","Noto Serif CJK KR",serif',
+    hand: '"Nanum Pen","Nanum Pen Script","Gaegu",cursive',
   };
   const THEMES = {
     midnight: { bg: { color: '#0b1020', orbs: ['#4338ca', '#7e22ce', '#0369a1'], grain: true }, fg: '#f4f6ff', muted: '#9aa3c8', accent: '#8ea2ff', accent2: '#f472b6' },
@@ -63,6 +65,7 @@
     caption: { size: 30, weight: 500, lh: 1.4, color: 'muted' },
     tag: { size: 30, weight: 700, lh: 1, ls: 0.02, pill: true },
     quote: { size: 60, weight: 600, lh: 1.3, font: 'serif' },
+    strip: { size: 46, weight: 700, lh: 1.45, strip: true, font: 'paper' },
   };
   // motion presets: enter dur, exit dur, stagger, travel distance, easing, transition dur
   const MOTION = {
@@ -72,7 +75,7 @@
     fast: { dur: .45, out: .25, stagger: .06, dist: 60, ease: 'emph', outEase: 'accel', tr: .4 },
   };
   const SIZES = { reel: [1080, 1920], story: [1080, 1920], shorts: [1080, 1920], vertical: [1080, 1920], youtube: [1920, 1080], hd: [1920, 1080], landscape: [1920, 1080], square: [1080, 1080], feed: [1080, 1350], portrait: [1080, 1350], '4k': [3840, 2160] };
-  const TYPES = ['row', 'col', 'card', 'list', 'bars', 'chart', 'ring', 'progress', 'num', 'img', 'shape', 'rule', 'gap', 'html', 'text'];
+  const TYPES = ['row', 'col', 'card', 'list', 'bars', 'chart', 'ring', 'progress', 'num', 'img', 'shape', 'rule', 'gap', 'html', 'stage', 'text'];
 
   function parseSize(s) {
     if (!s) return SIZES.reel;
@@ -257,11 +260,13 @@
     R.appendChild(css);
     rootEl.appendChild(R);
 
+    const SUBS = Array.isArray(spec.subs) ? spec.subs.map(c => ({ a: +c.a, b: +c.b, text: String(c.text) })) : [];
     const gbSpec = normBg(spec.bg != null ? spec.bg : th.bg, th) || { color: '#000' };
     const gbg = makeBg(gbSpec, ctx);
     R.appendChild(gbg.el);
 
-    const scenesIn = (spec.scenes || []).map(s => Array.isArray(s) ? { items: s } : (typeof s === 'string' ? { items: [s] } : s));
+    const scenesIn = (spec.scenes || []).map(s => Array.isArray(s) ? { items: s } : (typeof s === 'string' ? { items: [s] } : s))
+      .map(s => s.stage ? Object.assign({}, s, { items: [{ stage: s.stage }].concat(s.items || []) }) : s);
     const parseTr = (v, k) => {
       if (v == null) v = k === 0 ? 'none' : (spec.tr != null ? spec.tr : 'fade');
       if (typeof v === 'object') return { type: v.type || 'fade', d: v.d != null ? +v.d : M.tr };
@@ -363,6 +368,11 @@
           if (it.type === 'num' && typeof it.num === 'object') { const o = it.num; txt = `${o.pre || ''}${o.to}${o.suf || ''}`; }
           txt = txt.replace(/\\n/g, '\n');
           node.text = plainText(txt);
+          if (ST.strip || it.strip) {
+            const sbg = col(it.bg) || '#fbf6ec';
+            Object.assign(inner.style, { display: 'inline-block', background: sbg, color: col(it.color) || '#3a2a22', padding: '.3em .95em .35em', borderRadius: '2px', boxShadow: `0 ${5 * U}px 0 rgba(90,60,30,.16),0 ${12 * U}px ${22 * U}px rgba(40,20,5,.30)`, rotate: (it.tilt != null ? +it.tilt : 0) + 'deg' });
+            node.color = inner.style.color; node.pillBg = sbg;
+          }
           if (ST.pill || it.pill) {
             const pbg = col(it.bg) || th.accent;
             Object.assign(inner.style, { display: 'inline-block', background: pbg, color: col(it.color) || (lum(pbg) > .45 ? '#111' : '#fff'), padding: '.45em 1em', borderRadius: '999px' });
@@ -448,6 +458,18 @@
         }
         case 'html': {
           inner.innerHTML = String(it.html); node.check = false; outer.style.maxWidth = '';
+          break;
+        }
+        case 'stage': {
+          // full-frame paper diorama (engine/paper.js), redrawn every frame from scene-local time
+          const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+          svg.setAttribute('width', W); svg.setAttribute('height', H); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+          Object.assign(svg.style, { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' });
+          layer.insertBefore(svg, S.content);
+          outer.remove(); node.slot = false; node.inK = 'none'; node.outK = 'none'; node.check = false; node.isStage = true;
+          const stg = it.stage || {}, sid = 's' + S.k + '_' + Math.random().toString(36).slice(2, 6);
+          if (S.sc.dur == null && S.sc.cue == null && S.sc.at == null && G.MKP) S.stageMin = G.MKP.maxTime(stg) + 1.2;
+          node.upd = lt => { if (!G.MKP) return; svg.innerHTML = G.MKP.draw(stg, Math.max(0, lt), { W, H, U, dur: S.dur, id: sid }); };
           break;
         }
         case 'gap': {
@@ -559,6 +581,29 @@ ${it.labels ? it.labels.map((l, j) => `<text class="lb" x="${pts[j][0]}" y="${bh
       if (it.type === 'list') { node.slot = false; }
     }
 
+    // ----- subtitle track (spec.subs, filled from an .srt by the CLI) -----
+    let subEl = null, subIn = null, subCur = -1;
+    if (SUBS.length) {
+      const sst = Object.assign({}, STYLES[spec.subStyle || 'strip'] || STYLES.strip);
+      subEl = el('div', '', { position: 'absolute', left: 0, right: 0, bottom: (spec.subY != null ? +spec.subY : 5) * H / 100 + 'px', display: 'flex', justifyContent: 'center', zIndex: 50, pointerEvents: 'none' });
+      subIn = el('div', 't', { fontSize: sst.size * U * (spec.subSize || 1) + 'px', fontWeight: sst.weight, lineHeight: sst.lh, fontFamily: FONTS[sst.font] || fontStack, textAlign: 'center', maxWidth: W * .86 + 'px' });
+      if (sst.strip) Object.assign(subIn.style, { display: 'inline-block', background: '#fbf6ec', color: '#3a2a22', padding: '.3em .95em .35em', borderRadius: '2px', boxShadow: `0 ${5 * U}px 0 rgba(90,60,30,.16),0 ${12 * U}px ${22 * U}px rgba(40,20,5,.30)` });
+      else Object.assign(subIn.style, { color: th.fg, textShadow: '0 2px 12px rgba(0,0,0,.5)' });
+      subEl.appendChild(subIn); R.appendChild(subEl);
+    }
+    function seekSubs(t) {
+      if (!subEl) return;
+      const hold = spec.subHold === false ? 0 : 1.2;
+      const i = SUBS.findIndex((c, j) => { const nx = SUBS[j + 1]; const end = nx && nx.a - c.b < hold ? nx.a : c.b + (hold ? .35 : 0); return t >= c.a && t < end; });
+      const scn = scenes.find(S => t >= S.start && t < S.start + S.dur);
+      if (i < 0 || (scn && scn.sc.subs === false)) { subEl.style.display = 'none'; return; }
+      subEl.style.display = 'flex';
+      const c = SUBS[i];
+      if (i !== subCur) { subIn.innerHTML = textHTML(c.text); subCur = i; }
+      const k = clamp((t - c.a) / .25), s = .6 + .4 * EASE.back(k), nx = SUBS[i + 1], end = nx && nx.a - c.b < hold ? nx.a : c.b + (hold ? .35 : 0), o = 1 - clamp((t - (end - .2)) / .2);
+      subIn.style.transform = `rotate(${[-1.2, .8, -.6, 1][i % 4]}deg) scale(${s.toFixed(3)})`; subIn.style.opacity = o.toFixed(3);
+    }
+
     // ----- attach-time measurement + scheduling -----
     allNodes.forEach(n => n.afterAttach && n.afterAttach());
     scenes.forEach(S => {
@@ -583,12 +628,24 @@ ${it.labels ? it.labels.map((l, j) => `<text class="lb" x="${pts[j][0]}" y="${bh
       const outs = S.nodes.filter(n => n.outK !== 'none');
       const outLen = outs.length ? M.out + (outs.length - 1) * .04 + .05 : 0;
       S.dur = sc.dur != null ? +sc.dur : +(lastIn + S.hold + outLen + (S.nextTr ? S.nextTr.d * .3 : 0)).toFixed(2);
-      S.lastIn = lastIn; S.chars = chars;
-      outs.forEach((n, i) => { n.outStart = S.dur - .05 - n.outDur - (outs.length - 1 - i) * .04; });
-      S.firstOut = outs.length ? Math.min(...outs.map(n => n.outStart)) : S.dur;
+      if (S.stageMin && sc.dur == null) S.dur = Math.max(S.dur, +S.stageMin.toFixed(2));
+      S.lastIn = lastIn; S.chars = chars; S.outs = outs;
+      finalize(S);
     });
+    function finalize(S) {
+      S.outs.forEach((n, i) => { n.outStart = S.dur - .05 - n.outDur - (S.outs.length - 1 - i) * .04; });
+      S.firstOut = S.outs.length ? Math.min(...S.outs.map(n => n.outStart)) : S.dur;
+    }
+    // absolute scene starts: `at: 12.4` or `cue: 5` (start of subtitle cue 5) pin a scene to the soundtrack
+    const absOf = sc => sc.at != null ? +sc.at : (sc.cue != null && SUBS[+sc.cue - 1] ? SUBS[+sc.cue - 1].a : null);
     let acc = 0;
-    scenes.forEach((S, k) => { if (k > 0) acc -= S.tr.d; S.start = acc; acc += S.dur; });
+    scenes.forEach((S, k) => {
+      if (k > 0) acc -= S.tr.d;
+      const a = k > 0 ? absOf(S.sc) : null;
+      if (a != null) { const prev = scenes[k - 1]; prev.dur = Math.max(.3, +(a - prev.start + S.tr.d).toFixed(3)); finalize(prev); acc = a; }
+      S.start = acc; acc += S.dur;
+    });
+    if (spec.duration != null && scenes.length) { const last = scenes[scenes.length - 1]; last.dur = Math.max(.3, +spec.duration - last.start); finalize(last); acc = +spec.duration; }
     const duration = +(spec.duration || acc).toFixed(3);
 
     // ----- per-frame -----
@@ -664,6 +721,7 @@ ${it.labels ? it.labels.map((l, j) => `<text class="lb" x="${pts[j][0]}" y="${bh
         if (S.bg) S.bg.upd(t, lt, S.dur);
         S.nodes.forEach(n => applyNode(n, lt));
       });
+      seekSubs(t);
     }
 
     // ----- automatic layout / timing checks (run instead of eyeballing frames) -----

@@ -3,3 +3,4 @@ node_modules/
 *.sheet.png
 *.still*.png
 examples/*.html
+fonts/

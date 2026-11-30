@@ -12,6 +12,7 @@ const USAGE = `motion-kit
   mk still  <spec> -t 1.5[,3] [-o f.png] [--scale 0.5]
   mk html   <spec> [-o player.html] self-contained interactive preview page
   mk info   <spec>                 timeline (scene starts/durations)
+  mk fonts                         fetch Korean paper fonts (Gowun Batang, Nanum Pen) once
   mk help   [topic]                spec reference (topics: list with no arg)`;
 
 // ---------- args ----------
@@ -29,6 +30,13 @@ function parseArgs(a) {
 
 // ---------- spec ----------
 const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml', avif: 'image/avif', ttf: 'font/ttf', otf: 'font/otf', woff: 'font/woff', woff2: 'font/woff2' };
+function parseSrt(src, off) {
+  const ts = s => { const m = s.trim().match(/(\d+):(\d+):(\d+)[,.](\d+)/); return m ? +m[1] * 3600 + +m[2] * 60 + +m[3] + +m[4] / 1000 : 0; };
+  return src.replace(/\r/g, '').split(/\n\s*\n/).map(b => b.trim().split('\n')).filter(l => l.some(x => x.includes('-->'))).map(l => {
+    const i = l.findIndex(x => x.includes('-->')), [a, b] = l[i].split('-->');
+    return { a: +(ts(a) + off).toFixed(3), b: +(ts(b) + off).toFixed(3), text: l.slice(i + 1).join('\n') };
+  });
+}
 function loadSpec(file, mode) {
   const src = fs.readFileSync(file, 'utf8');
   const spec = /\.json$/i.test(file) ? JSON.parse(src) : yaml.load(src);
@@ -53,19 +61,31 @@ function loadSpec(file, mode) {
   };
   walk(spec);
   if (spec.audio) spec._audio = path.resolve(dir, spec.audio);
+  if (spec.voice) spec._voice = path.resolve(dir, spec.voice);
+  if (typeof spec.subs === 'string') {
+    const sf = path.resolve(dir, spec.subs);
+    if (!fs.existsSync(sf)) { missing.push(spec.subs); spec.subs = []; }
+    else spec.subs = parseSrt(fs.readFileSync(sf, 'utf8'), +(spec.subsAt != null ? spec.subsAt : spec.voiceAt || 0));
+  }
+  if (usesPaper(spec)) {
+    if (!fontFaces().length) ensureFonts();
+    spec._fonts = fontFaces().map(f => ({ family: f.family, weight: f.weight, url: mode === 'inline' ? `data:font/woff;base64,${fs.readFileSync(f.file).toString('base64')}` : 'file://' + f.file }));
+  }
   return { spec, missing };
 }
 
 function pageHTML(spec, opts = {}) {
-  const rt = fs.readFileSync(path.join(KIT, 'engine', 'runtime.js'), 'utf8');
+  const rt = fs.readFileSync(path.join(KIT, 'engine', 'runtime.js'), 'utf8') + '\n' + fs.readFileSync(path.join(KIT, 'engine', 'paper.js'), 'utf8');
+  const ff = (spec._fonts || []).map(f => `@font-face{font-family:"${f.family}";font-weight:${f.weight};src:url("${f.url}")}`).join('');
   const json = JSON.stringify(spec).replace(/</g, '\\u003c');
   const player = opts.player ? PLAYER : '';
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${opts.title || 'motion'}</title>
-<style>html,body{margin:0;background:${opts.player ? '#111' : '#000'}}</style></head><body><div id="root"></div>
+<style>${ff}html,body{margin:0;background:${opts.player ? '#111' : '#000'}}</style></head><body><div id="root"></div>
 <script>${rt}</script>
 <script>
 window.__ready=(async()=>{const s=${json};
 if(s.fontFile){try{const f=new FontFace('MKF','url("'+s.fontFile+'")');await f.load();document.fonts.add(f)}catch(e){}}
+try{await Promise.all((s._fonts||[]).map(f=>document.fonts.load(f.weight+' 40px "'+f.family+'"','가나')))}catch(e){}
 window.MK_I=MK.build(s,document.getElementById('root'));await MK_I.ready;
 await Promise.all([...document.images].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r})));
 MK_I.seek(0);return{W:MK_I.W,H:MK_I.H,fps:MK_I.fps,duration:MK_I.duration,timeline:MK_I.timeline};})();
@@ -130,6 +150,49 @@ function ffmpeg(args) {
 }
 const waitProc = p => new Promise((res, rej) => { let err = ''; p.stderr.on('data', d => err += d); p.on('close', c => c === 0 ? res() : rej(new Error('ffmpeg: ' + err.trim().split('\n').pop()))); });
 
+// ---------- audio: narration over music with automatic ducking ----------
+function probeDur(f) { try { return +cp.execSync(`ffprobe -v error -show_entries format=duration -of csv=p=0 "${f}"`).toString().trim(); } catch (e) { return 0; } }
+async function mixVoice(spec, out, duration) {
+  const v = spec._voice, m = spec._audio && fs.existsSync(spec._audio) ? spec._audio : null;
+  if (!fs.existsSync(v)) { console.log('x missing voice: ' + spec.voice); return; }
+  const at = +(spec.voiceAt || 0), vd = probeDur(v), vEnd = at + vd;
+  const base = spec.volume != null ? +spec.volume : 1, duck = spec.duck != null ? +spec.duck : .38, vv = spec.voiceVolume != null ? +spec.voiceVolume : 1.15;
+  const fo = Math.max(0, duration - (spec.fadeOut != null ? +spec.fadeOut : 4)), fd = duration - fo;
+  const ramp = .7, a1 = Math.max(0, at - ramp);
+  const vol = `if(lt(t,${a1}),${base},if(lt(t,${at}),${base}-(t-${a1})/${ramp}*${base - duck},if(lt(t,${vEnd}),${duck},if(lt(t,${vEnd + 1.5}),${duck}+(t-${vEnd})/1.5*${base - duck},${base}))))`;
+  const ms = Math.round(at * 1000);
+  const fc = m ? `[1:a]atrim=0:${duration},apad,atrim=0:${duration},volume='${vol}':eval=frame,afade=t=in:d=0.3,afade=t=out:st=${fo}:d=${fd}[m];[2:a]aresample=44100,aformat=channel_layouts=stereo,adelay=${ms}|${ms},volume=${vv}[v];[m][v]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.95[a]`
+    : `[1:a]aresample=44100,aformat=channel_layouts=stereo,adelay=${ms}|${ms},volume=${vv},apad,atrim=0:${duration}[a]`;
+  const ins = m ? ['-i', m, '-i', v] : ['-i', v];
+  await waitProc(ffmpeg(['-i', out + '.noaudio.mp4', ...ins, '-filter_complex', fc, '-map', '0:v', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-t', String(duration), '-movflags', '+faststart', out]));
+}
+
+// ---------- Korean paper fonts (cached in <kit>/fonts, fetched once from npm @fontsource) ----------
+const FONT_DIR = path.join(KIT, 'fonts');
+const FONT_PKGS = [['@fontsource/gowun-batang', 'Gowun Batang', ['400', '700']], ['@fontsource/nanum-pen-script', 'Nanum Pen', ['400']]];
+function fontFaces() {
+  if (!fs.existsSync(FONT_DIR)) return [];
+  const out = [];
+  fs.readdirSync(FONT_DIR).forEach(f => { const m = f.match(/^(gowun-batang|nanum-pen-script)-korean-(\d+)-normal\.woff2?$/); if (m) out.push({ family: m[1] === 'gowun-batang' ? 'Gowun Batang' : 'Nanum Pen', weight: m[2], file: path.join(FONT_DIR, f) }); });
+  return out;
+}
+function ensureFonts(force) {
+  if (!force && fontFaces().length >= 3) return true;
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mk-fonts-'));
+  try {
+    fs.mkdirSync(FONT_DIR, { recursive: true });
+    for (const [pkg, , weights] of FONT_PKGS) {
+      const tgz = cp.execSync(`npm pack ${pkg} --silent`, { cwd: tmp, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim().split('\n').pop();
+      cp.execSync(`tar -xzf "${tgz}"`, { cwd: tmp });
+      const base = pkg.split('/')[1];
+      weights.forEach(w => { const f = `${base}-korean-${w}-normal.woff`, src = path.join(tmp, 'package', 'files', f); if (fs.existsSync(src)) fs.copyFileSync(src, path.join(FONT_DIR, f)); });
+      fs.rmSync(path.join(tmp, 'package'), { recursive: true, force: true });
+    }
+    return fontFaces().length >= 3;
+  } catch (e) { return false; } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+}
+const usesPaper = spec => !!(spec.subs || JSON.stringify(spec.scenes || []).match(/"stage"|"strip"|"font":"(paper|hand)"/));
+
 // ---------- commands ----------
 async function cmdRender(file, o) {
   const t0 = Date.now();
@@ -151,7 +214,7 @@ async function cmdRender(file, o) {
     const pg = w === 0 ? P : await P.mkPage();
     const seg = workers === 1 ? out : path.join(os.tmpdir(), `mk-seg-${process.pid}-${w}.mp4`);
     segs[w] = seg;
-    const ff = ffmpeg(['-f', 'image2pipe', '-framerate', String(fps), '-c:v', hq ? 'png' : 'mjpeg', '-i', '-', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(crf), '-pix_fmt', 'yuv420p', '-r', String(fps), ...(workers === 1 && !P.spec._audio ? ['-movflags', '+faststart'] : []), seg]);
+    const ff = ffmpeg(['-f', 'image2pipe', '-framerate', String(fps), '-c:v', hq ? 'png' : 'mjpeg', '-i', '-', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(crf), '-pix_fmt', 'yuv420p', '-r', String(fps), ...(workers === 1 && !(P.spec._audio || P.spec._voice) ? ['-movflags', '+faststart'] : []), seg]);
     const done = waitProc(ff);
     for (let f = a; f < b; f++) {
       await pg.page.evaluate(t => MK_I.seek(t), f / fps);
@@ -165,12 +228,15 @@ async function cmdRender(file, o) {
   if (workers > 1) {
     const list = path.join(os.tmpdir(), `mk-list-${process.pid}.txt`);
     fs.writeFileSync(list, segs.filter(Boolean).map(s => `file '${s}'`).join('\n'));
-    const tmpOut = P.spec._audio ? out + '.noaudio.mp4' : out;
+    const tmpOut = (P.spec._audio || P.spec._voice) ? out + '.noaudio.mp4' : out;
     await waitProc(ffmpeg(['-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', tmpOut]));
     segs.forEach(s => s && fs.existsSync(s) && fs.unlinkSync(s)); fs.unlinkSync(list);
-    if (P.spec._audio) fs.renameSync(tmpOut, out + '.noaudio.mp4');
-  } else if (P.spec._audio) fs.renameSync(out, out + '.noaudio.mp4');
-  if (P.spec._audio) {
+    if (P.spec._audio || P.spec._voice) fs.renameSync(tmpOut, out + '.noaudio.mp4');
+  } else if (P.spec._audio || P.spec._voice) fs.renameSync(out, out + '.noaudio.mp4');
+  if (P.spec._voice) {
+    await mixVoice(P.spec, out, duration);
+    try { fs.unlinkSync(out + '.noaudio.mp4'); } catch (e) { }
+  } else if (P.spec._audio) {
     if (!fs.existsSync(P.spec._audio)) console.log('x missing audio: ' + P.spec.audio);
     else {
       const vol = P.spec.volume != null ? P.spec.volume : 1, fo = Math.max(0, duration - 1.2);
@@ -247,6 +313,7 @@ function cmdHelp(topic) {
   try {
     if (!cmd || cmd === '-h' || cmd === '--help') return console.log(USAGE);
     if (cmd === 'help') return cmdHelp(file);
+    if (cmd === 'fonts') return console.log(ensureFonts(true) ? '✓ fonts: ' + fontFaces().map(f => f.family + ' ' + f.weight).join(', ') : 'x could not fetch fonts (npm registry unreachable?)');
     if (!file || !fs.existsSync(file)) { console.error('x spec not found: ' + file); process.exit(2); }
     const f = { render: cmdRender, check: cmdCheck, sheet: cmdSheet, still: cmdStill, html: cmdHtml, info: cmdInfo }[cmd];
     if (!f) return console.log(USAGE);

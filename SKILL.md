@@ -1,6 +1,6 @@
 ---
 name: motion-kit
-description: Make any motion graphic / animated video (promo, reel, shorts, data or chart animation, title, intro, explainer) as an MP4 with very few tokens by writing a short YAML spec for the prebuilt motion-kit engine. Use instead of video-making for motion graphics.
+description: Make any motion graphic / animated video (promo, reel, shorts, data or chart animation, title, intro, explainer, paper cut-out story with characters, narration and .srt subtitles) as an MP4 with very few tokens by writing a short YAML spec for the prebuilt motion-kit engine. Use instead of video-making for motion graphics.
 ---
 
 # motion-kit — token-light motion graphics
@@ -59,6 +59,35 @@ scenes:
       - card: [{h2: 마무리 **문구**}, {sub: 부가 정보}]
 ```
 Per item: `size: 1.2` `color: accent|accent2|muted|#hex` `w: 70` `at: [x%, y%]` `delay` `t` `dur` `out` `loop: float|pulse|spin|sway` `ease`. Scene: `dur` (auto by default), `bg`, `align: left`, `y: top|bottom`, `gap`, `stagger`. Backgrounds: `bg: "#111"` / `"#a,#b"` gradient / `photo.jpg` / `{grad, move, orbs, grain, grid, vignette}`. One-off effect: `html:` item + top-level `css:`.
+
+## Paper cut-out stories (characters + narration + .srt)
+For storytelling with characters (thank-you videos, explainers with people, picture-book style), use `stage:` scenes. Audio and subtitles are wired for you: pin each scene to a subtitle cue and never compute durations.
+```yaml
+size: youtube
+audio: music.mp3        # music auto-ducks under the narration
+voice: narration.wav
+voiceAt: 4              # leave 4s for a title
+subs: script.srt        # paper-strip subtitles, shifted by voiceAt
+duration: 56            # voice end + outro
+tr: "fade:0.5"
+end: hold
+scenes:
+  - subs: false
+    stage: {set: hanok, sky: night, stars: true, moon: [80, 18], building: false, actors: [{prop: banner, text: 제목, at: [45, 31], t: .4, in: drop}]}
+  - cue: 1
+    stage:
+      set: village        # hanok outdoor road village hall room maru yard floor board rays dusk plain
+      sky: [night, dawn]  # list = gradient over the scene
+      actors:
+        - {char: woman, size: .62, hold: bag, pose: walk, move: {0: [30, 84], 4: [65, 84]}}
+        - {prop: house, at: [36, 83], on: .5}
+        - {fx: leaves, n: 8}
+```
+`char`: woman man person elder · `wear: {shirt, skirt, pants, hair: short|long|bun}` · `chair: true` · `hold: bag|broom|folder|bouquet`
+`pose`: stand fold bow nod wave cheer clap raise point hold hip reach walk gesture · `face`: smile happy big calm talk surprised determined tired pain
+`keys: {2.4: bow, 3.6: "wave happy"}` · `move: {t: [x,y]}` · `t` + `in: pop|drop|rise|fade|up|grow` · `until` · `loop: pulse|bob|sway`
+`prop`: house hanok gate steps pine tree car chair podium doc(checks, stamp) shoes(tidy) pot(bloom) heart banner label sign polaroid(icon) crowd(clap) clock lantern bubble zzz lamp glow · `fx`: confetti leaves petals hearts sparkles birds dim fade sweep pencil
+Full list: `mk help paper`, `mk help audio`.
 
 ## Motion principles (already the engine defaults — keep them)
 - Enter with deceleration (Material emphasized), exit with acceleration and shorter than the entrance. Don't override `ease` without a reason.

@@ -19,6 +19,9 @@ pad: 8              # safe padding, % of canvas
 align: center       # center|left|right
 audio: music.mp3    # muxed, padded/trimmed to video length, 1.2s fade-out
 volume: 0.8
+voice: narration.wav  # narration mixed over `audio`; music ducks while it plays (see audio)
+voiceAt: 4          # narration start (s)
+subs: script.srt    # subtitle track from an .srt (see audio)
 css: ".x{...}"      # extra CSS for html items
 duration: 12        # force total length (normally automatic)
 ```
@@ -37,13 +40,16 @@ Paths are relative to the spec file.
   out: fade
   stagger: 0.15
   delay: 0.3        # shift all entrances
+  cue: 5            # start this scene exactly when subtitle cue 5 starts (or `at: 12.4` seconds)
+  stage: {...}      # paper cut-out diorama behind the items (see paper)
+  subs: false       # hide the subtitle track during this scene
   items: [...]
 ```
 A scene can also be just a list of items: `- [{h1: 제목}, {sub: 부제}]`.
 
 ## text — text items and styles
 Shorthand: `- h1: 제목` = text with style h1. Plain string `- "문장"` = h2.
-Styles: h1 104 · h2 72 · h3 52 · big 210 (auto count-up if numeric) · sub 44 muted · body 40 · label 30 caps accent · caption 30 muted · tag pill · quote 60 serif. Sizes are px at 1080 short side.
+Styles: h1 104 · h2 72 · h3 52 · big 210 (auto count-up if numeric) · sub 44 muted · body 40 · label 30 caps accent · caption 30 muted · tag pill · quote 60 serif · strip 46 paper strip (`tilt: -1`). Sizes are px at 1080 short side.
 `**word**` = highlight in accent color. `\n` = line break.
 Item keys: `size: 1.2` (multiplier) · `color: accent|accent2|fg|muted|#hex` · `weight` · `w: 70` (max width % of canvas) · `font` · `italic` · `ls` · `lh` · `hl: accent2` (highlight color) · `mark: true` (animated marker under **word**) · `pill: true` / `bg:` (pill text).
 
@@ -105,6 +111,45 @@ bg: {img: photo.jpg, dim: 0.6}
 ```
 `orbs: true` uses accent colors; or `orbs: ["#f00", "#00f"]`.
 
+## audio — narration, music, subtitles
+```yaml
+audio: music.mp3      # background music
+voice: narration.wav  # narration; music auto-ducks under it and fades out at the end
+voiceAt: 4            # narration starts at 4s (leave room for a title)
+duck: 0.38            # music level while narration plays (default .38); volume: music level otherwise
+voiceVolume: 1.15     # fadeOut: 4 (music fade-out seconds)
+subs: script.srt      # shown as paper strips at the bottom; times shifted by subsAt (default = voiceAt)
+subStyle: strip       # strip (paper strip, default) or any text style; subSize: 1, subY: 5 (% from bottom)
+```
+Pin scenes to the narration with `cue: N` (scene starts when cue N starts) — no durations needed.
+Last scene runs to `duration:` (set it to voice end + outro).
+
+## paper — paper cut-out dioramas (`stage:`)
+Stop-motion paper look (rough cut edges, drop shadows, grain, 12fps steps). Positions are % of canvas; `t` = seconds into the scene.
+```yaml
+- cue: 3
+  stage:
+    set: hanok          # hanok | outdoor/road | village | hall | room | maru | yard | floor | board | rays | dusk | plain
+    sky: [night, dawn]  # color/preset, or a list = gradient over the scene. presets: night predawn dawn pink morning day noon golden sunset dusk paper kraft warm
+    sun: {0: [50, 52], 3: [50, 43]}   # or [x, y]; moon: [80, 18]; stars: true
+    scroll: 330         # parallax pan px/s (outdoor/road); scrollStop: 3.2; scrollAccel: 4 (start at 4s, accelerating)
+    lit: .6             # hanok windows+lanterns glow (or litAt: 1.0); sparkle: .3 (twinkles from 0.3s); swept: true
+    step: 12            # stop-motion fps (0 = smooth); grain/vignette: false to disable; dim: .2
+    actors:
+      - {char: woman, at: [72, 87], size: .75, pose: fold, face: smile, keys: {2.4: bow, 3.6: wave happy}}
+      - {char: man, move: {0: [-10, 98], 3.2: [78, 98]}, wear: {shirt: "#c98c6a"}}   # walks while moving
+      - {prop: house, at: [36, 83], on: .5}        # light turns on at 0.5s
+      - {prop: banner, text: 진심으로 감사합니다, at: [42, 23], t: .1, in: drop}
+      - {fx: leaves, n: 12}
+```
+Actors (all): `at` (feet/bottom-center; default [50,85]) · `size` · `rot` · `flip` · `op` · `t` + `in: pop|drop|rise|fade|up|grow` (appear) · `until` (fade out) · `move: {t: [x,y]}` · `scroll: 1` (moves with set scroll) · `loop: pulse|bob|float|sway|spin|jitter`.
+**char**: `woman` (bun, cardigan, skirt) · `man` · `person` · `elder` (grey hair, glasses). `wear: {shirt, skirt, pants, hair: short|long|bun, hairColor}` · `chair: true` (standing wheelchair) · `hold: bag|folder|broom|bouquet|flower`.
+ `pose`: stand fold bow nod wave cheer clap raise point hold hip reach walk gesture · `face`: smile happy big laugh calm closed flat surprised talk determined tired pain (pain/tired add sparks/sweat).
+ `keys: {t: "pose face"}` switches with a 0.35s blend; also `hold:broom`, `drop`. Blinks automatically.
+**prop**: house(`on`) cottage hanok(`lit`,`sparkle`) gate steps pine tree cloud chair car(`trunk: {1.6: 1, 3.4: 0}`, `rider: {t: 1.4}`) podium doc(`title`, `checks: [1, 1.5]`, `stamp: 1.1`, `stampText`) pencil broom bag folder bouquet flower shoes(`tidy: .5`) pot(`bloom`) heart spark sweat star sun moon bird clock(`spin`) lantern bubble(`text`) zzz puff lamp polaroid(`icon: house|walker|hanok|broom|shoes|car|doc|heart|chair|clock`, `bg`, `text`) crowd(`n`, `clap: 2.1`) bunting frame window glow(`r`) rays banner(`text`, `fontSize`, `font: serif`) label(`text`) sign(`text`).
+**fx** (whole frame): confetti(`t`) · leaves/petals(`n`) · hearts(`t`, `at`, `n`) · sparkles(`t`, `n`, `area: [x1,y1,x2,y2]`) · birds(`n`) · dim(`op`) · fade(`t: [a, b]`, to dark) · sweep(`t: [a,b]`, `x: [x1,x2]` broom clears dust) · pencil(`t: [a,b]`, `at`, `rows` — writes down a doc).
+Text style `strip` = paper-strip caption. Korean fonts (Gowun Batang, Nanum Pen) download once automatically (`mk fonts`).
+
 ## cli — commands
 ```
 mk check  spec.yaml              errors (x) / warnings (!) only, no rendering
@@ -114,5 +159,6 @@ mk render spec.yaml --preview    540p 15fps quick render
 mk render spec.yaml [-o out.mp4] full render (runs check first); --hq png frames; --crf 18
 mk html   spec.yaml              self-contained interactive player (publish as artifact for review)
 mk info   spec.yaml              scene start times
+mk fonts                         fetch Korean paper fonts once (auto on first paper/subs render)
 ```
 Check catches: off-canvas, 4% edge margin, text overflow, overlaps, low contrast, text under 28px, too little reading time, animations longer than the scene, missing files.
