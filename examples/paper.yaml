@@ -1,0 +1,59 @@
+# Paper cut-out story. With real audio add: voice: narration.wav, voiceAt: 2, audio: music.mp3, subs: script.srt
+size: youtube
+duration: 16
+tr: "fade:0.5"
+end: hold
+subs:
+  - {a: 2.0, b: 5.0, text: 아직 모두가 잠든 새벽,}
+  - {a: 5.2, b: 8.6, text: 누구보다 먼저 길을 나섭니다.}
+  - {a: 8.8, b: 12.0, text: 작은 정성이 모두의 하루를 밝힙니다.}
+scenes:
+  - subs: false
+    stage:
+      set: hanok
+      sky: night
+      stars: true
+      moon: [80, 18]
+      building: false
+      actors:
+        - {prop: hanok, at: [75, 80], size: .32}
+        - {prop: banner, text: 새벽을 여는 손길, at: [45, 32], t: .3, in: drop}
+  - at: 2
+    stage:
+      set: floor
+      ground: "#2a2f4c"
+      sky: [night, predawn]
+      stars: true
+      actors:
+        - {prop: house, at: [36, 83], size: .95, on: .4}
+        - {char: woman, t: 1.2, in: fade, size: .62, hold: bag, pose: walk, move: {1.4: [36, 84], 3.2: [62, 84]}}
+  - cue: 2
+    stage:
+      set: road
+      sky: ["#4a5590", "#f2c19a"]
+      scroll: 330
+      scrollStop: 2.2
+      actors:
+        - {prop: gate, at: [118, 73], size: .9, scroll: 1}
+        - {char: woman, size: .62, hold: bag, pose: walk, move: {2.2: [40, 84], 3.4: [70, 84]}}
+  - cue: 3
+    stage:
+      set: hanok
+      sky: [dawn, "#cfe6ec"]
+      sun: {0: [50, 50], 3: [50, 32]}
+      lit: .7
+      sparkle: .4
+      actors:
+        - {char: woman, at: [72, 88], size: .75, pose: fold, face: happy, keys: {1.6: bow}}
+        - {fx: leaves, n: 10}
+  - at: 12.2
+    subs: false
+    stage:
+      set: hanok
+      sky: "#d9ebef"
+      sun: [50, 27]
+      lit: 1
+      actors:
+        - {char: woman, at: [75, 91], size: .75, pose: fold, face: happy, keys: {.8: wave}}
+        - {prop: banner, text: 고맙습니다, at: [42, 24], t: .1, in: drop}
+        - {fx: hearts, t: .6, at: [75, 55]}
